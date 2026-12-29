@@ -1,5 +1,5 @@
 using System.ComponentModel;
-using System.Text;
+using System.Text.Json;
 using Azure.Search.Documents;
 using Azure.Search.Documents.Models;
 using ModelContextProtocol.Server;
@@ -18,7 +18,7 @@ public class SearchTools
         // Hybrid search: keywords and vectors together
         var options = new SearchOptions
         {
-            Size = 3,
+            Size = 1,
             Select = { "title", "content" },
             VectorSearch = new()
             {
@@ -26,7 +26,7 @@ public class SearchTools
                 {
                     new VectorizedQuery(embedding.ToFloats())
                     {
-                        KNearestNeighborsCount = 3,
+                        KNearestNeighborsCount = 1,
                         Fields = { "embedding" }
                     }
                 }
@@ -36,9 +36,17 @@ public class SearchTools
         SearchResults<SearchDocument> results =
             await search.SearchAsync<SearchDocument>(question, options, ct);
 
-        var text = new StringBuilder();
+        var entries = new List<SearchEntry>();
         await foreach (var hit in results.GetResultsAsync())
-            text.AppendLine(hit.Document.GetString("content")).AppendLine("---");
-        return text.ToString();
+        {
+            entries.Add(new SearchEntry(
+                entries.Count + 1,
+                hit.Document.GetString("title") ?? "Untitled error entry",
+                hit.Document.GetString("content") ?? string.Empty));
+        }
+
+        return JsonSerializer.Serialize(entries);
     }
+
+    private sealed record SearchEntry(int Id, string Title, string Content);
 }

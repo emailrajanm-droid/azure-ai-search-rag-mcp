@@ -1,4 +1,5 @@
 using System.ClientModel;
+using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using OpenAI;
@@ -31,18 +32,29 @@ app.MapPost("/ask", async (Ask ask, CancellationToken ct) =>
         new Dictionary<string, object?> { ["question"] = ask.Question }, cancellationToken: ct);
 
     if (result.IsError == true) return Results.Problem("Search failed. Check the McpServer log.");
-    var context = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(b => b.Text));
+    var searchJson = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(b => b.Text));
+    var sources = JsonSerializer.Deserialize<List<SearchEntry>>(searchJson)
+        ?? throw new InvalidOperationException("The search server returned an invalid response.");
+    var context = string.Join("\n\n", sources.Select(source =>
+        $"[{source.Id}] {source.Title}\n{source.Content}"));
 
     // 2. Send the question and search results to the LLM
     ChatCompletion reply = await chat.CompleteChatAsync(
         [
-            new SystemChatMessage("Answer only from the context. If the answer is not there, say you don't know."),
+            new SystemChatMessage(
+                "Answer only from the context. Cite every factual claim with the matching source label, " +
+                "for example [1]. Use only labels present in the context. If the answer is not there, say you don't know."),
             new UserChatMessage($"Context:\n{context}\n\nQuestion: {ask.Question}")
         ], cancellationToken: ct);
 
-    return Results.Ok(new { answer = reply.Content[0].Text });
+    return Results.Ok(new
+    {
+        answer = reply.Content[0].Text,
+        sources = sources.Select(source => new { source.Id, source.Title })
+    });
 });
 
 app.Run();
 
 record Ask(string Question);
+record SearchEntry(int Id, string Title, string Content);

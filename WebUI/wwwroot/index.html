@@ -27,7 +27,9 @@
         body: JSON.stringify({ question: q.value })
       });
       if (!res.ok) throw new Error(res.status);
-      out.textContent = (await res.json()).answer;
+      const result = await res.json();
+      const sources = result.sources.map(source => `[${source.id}] ${source.title}`).join('\n');
+      out.textContent = `${result.answer}\n\nSources:\n${sources}`;
     } catch (e) {
       out.textContent = 'Something went wrong: ' + e.message;
     } finally {
