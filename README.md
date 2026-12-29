@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # RagChat
 
 RagChat is a local retrieval-augmented chat demo. A document-ingestion job
@@ -145,3 +146,7 @@ dotnet build WebUI
 The services and their external dependencies must be running/configured for an
 end-to-end demo; building the projects alone does not test the Azure Search,
 embedding, or Ollama integrations.
+=======
+# azure-ai-search-rag-mcp
+RAG troubleshooting assistant built with .NET 10, Azure AI Search and MCP. It ingests a Word guide, creates embeddings, runs hybrid search and answers questions using an LLM.
+>>>>>>> 69c6ee5e4d9ec332d121ea9dd1f4d3bf4dd9e5da
