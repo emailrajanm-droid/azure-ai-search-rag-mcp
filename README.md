@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # RagChat
 
 RagChat is a local retrieval-augmented chat demo. A document-ingestion job
@@ -21,13 +20,17 @@ Browser
       -> MCP server (ASP.NET Core, http://localhost:5100/mcp)
           -> Azure OpenAI embeddings
           -> Azure AI Search (troubleshooting-index)
+          -> Ollama (evaluation only)
       -> Ollama chat API (http://localhost:11434/v1, llama3.2)
+MCP Inspector
+  -> MCP server tools
 ```
 
-The MCP server exposes the `search_troubleshooting` tool. The WebUI calls that
-tool, passes its text results and the question to Ollama, then displays the
-answer. Run the ingestion job before asking questions so the index contains
-documents.
+The MCP server exposes `search_troubleshooting` and
+`evaluate_troubleshooting_search`. The WebUI calls the search tool, passes its
+results and the question to Ollama, then displays the answer. The evaluation
+tool checks retrieval and grounded answers using Ollama. Run the ingestion job
+before searching so the index contains documents.
 
 ## Prerequisites
 
@@ -82,9 +85,28 @@ and search. The index name is fixed in the ingestion job and MCP server as
 `troubleshooting-index`. Do not commit credentials or replace the placeholders
 with real keys in this README.
 
-The chat service is configured in `WebUI/Program.cs` to use the OpenAI-compatible
-Ollama endpoint `http://localhost:11434/v1` and model `llama3.2`. Start Ollama
-locally and make that model available before using the UI.
+### MCP tools and evaluation
+
+`search_troubleshooting` accepts a question and returns the top hybrid-search
+result as JSON. Both tools use the shared search service, which embeds the
+question and combines vector and keyword search. `evaluate_troubleshooting_search`
+evaluates a batch from 20 question/expected-answer cases. It retrieves the top
+three matches, asks Ollama to generate an answer from them, then asks Ollama to
+judge the answer. The report includes counts and percentages for expected
+results found in the top three, ranked first, and judged as passing, plus
+details for each case.
+
+Each case performs one search and two Ollama chat calls. The evaluation tool
+defaults to one case per call to fit typical MCP client timeouts. Its
+`startIndex` is zero-based (0-19), and `caseCount` defaults to 1. To run the
+full evaluation in Inspector, call the tool 20 times with `caseCount` set to
+`1` and `startIndex` values from `0` through `19`. Each report is for that
+batch; combine the counts across all 20 reports for full-run totals.
+
+The WebUI and evaluation tool use the same OpenAI-compatible Ollama endpoint
+`http://localhost:11434/v1` and model `llama3.2`. Start Ollama locally and make
+that model available before using either. The MCP server uses Azure OpenAI for
+embeddings, but does not require an Azure OpenAI chat deployment.
 
 ## Run the local demo
 
@@ -146,7 +168,3 @@ dotnet build WebUI
 The services and their external dependencies must be running/configured for an
 end-to-end demo; building the projects alone does not test the Azure Search,
 embedding, or Ollama integrations.
-=======
-# azure-ai-search-rag-mcp
-RAG troubleshooting assistant built with .NET 10, Azure AI Search and MCP. It ingests a Word guide, creates embeddings, runs hybrid search and answers questions using an LLM.
->>>>>>> 69c6ee5e4d9ec332d121ea9dd1f4d3bf4dd9e5da
