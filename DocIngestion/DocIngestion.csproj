@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>dotnet-DocIngestion-07e24ee3-efb4-4a4f-be0e-c69d8d429720</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Azure AI Search client for creating indexes and uploading documents. -->
+    <PackageReference Include="Azure.Search.Documents" Version="12.1.0" />
+    <!-- Open XML SDK for reading paragraphs and headings from the DOCX file. -->
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.13" />
+    
+    <!-- OpenAI-compatible client used to generate text embeddings. -->
+    <PackageReference Include="OpenAI" Version="2.15.0" />
+
+    <!-- Make the source document available beside the executable at runtime. -->
+    <None Update="troubleshooting.docx" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
