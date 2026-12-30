@@ -1,5 +1,6 @@
 using System.ClientModel;
 using Azure;
+using Azure.Identity;
 using Azure.Search.Documents;
 using Azure.Search.Documents.Indexes;
 using Azure.Search.Documents.Indexes.Models;
@@ -10,6 +11,8 @@ using OpenAI.Embeddings;
 public class Worker(IConfiguration config, ILogger<Worker> logger,
     IHostApplicationLifetime lifetime) : BackgroundService
 {
+    private const string SemanticConfigurationName = "troubleshooting-semantic";
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         try
@@ -80,6 +83,19 @@ public class Worker(IConfiguration config, ILogger<Worker> logger,
             {
                 Algorithms = { new HnswAlgorithmConfiguration("hnsw") },
                 Profiles = { new VectorSearchProfile("vector-profile", "hnsw") }
+            },
+            SemanticSearch = new SemanticSearch
+            {
+                Configurations =
+                {
+                    new SemanticConfiguration(
+                        SemanticConfigurationName,
+                        new SemanticPrioritizedFields
+                        {
+                            TitleField = new SemanticField("title"),
+                            ContentFields = { new SemanticField("content") }
+                        })
+                }
             }
         };
 

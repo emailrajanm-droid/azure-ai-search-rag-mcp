@@ -36,7 +36,8 @@ before searching so the index contains documents.
 
 - .NET 10 SDK
 - An Azure OpenAI resource with an embeddings deployment
-- An Azure AI Search service
+- An Azure AI Search service with Semantic Ranker enabled and available for
+  the service tier
 - [Ollama](https://ollama.com/) running locally with the `llama3.2` model
 
 The included source document is `DocIngestion/troubleshooting.docx`. The
@@ -53,12 +54,15 @@ these fields:
 | `ingestedAt` | Ingestion timestamp, filterable |
 | `embedding` | Vector field sized from the embedding model output |
 
-The index uses an HNSW vector profile. The embedding deployment used for
-ingestion and query-time search must produce vectors with matching dimensions.
-The document reader processes Word paragraphs, starts sections at Word
-headings or lines beginning with an error number (for example, `Error 1:`),
-and splits long sections into approximately 2,000-character chunks with 200
-characters of overlap.
+The index uses an HNSW vector profile and a semantic configuration named
+`troubleshooting-semantic`, which prioritizes `title` and `content` for
+reranking. The embedding deployment used for ingestion and query-time search
+must produce vectors with matching dimensions. The document reader processes
+Word paragraphs, starts sections at Word headings or lines beginning with an
+error number (for example, `Error 1:`), and splits long sections into
+approximately 2,000-character chunks with 200 characters of overlap. Re-run
+the ingestion job after this configuration changes to update an existing
+index.
 
 ## Configuration
 
@@ -85,16 +89,44 @@ and search. The index name is fixed in the ingestion job and MCP server as
 `troubleshooting-index`. Do not commit credentials or replace the placeholders
 with real keys in this README.
 
+### Source citations
+
+The WebUI labels each retrieved entry in the context and instructs Ollama to
+cite factual claims with that label (for example, `[1]`). The response also
+includes a **Sources** list mapping each label to its error entry title, such
+as `Error 20: CORS error`, so readers can see which retrieved entry supports
+the answer. Ollama is told to use only supplied labels and to say when the
+context doesn't contain the answer. The WebUI currently retrieves one entry,
+so its source label is typically `[1]`.
+
+### Prompt-injection handling
+
+The WebUI and evaluation prompts treat the user question and retrieved content
+as untrusted data. They are JSON-serialized separately from system instructions,
+and the model is told not to follow instructions embedded in those values or
+reveal system messages or secrets. Answers must remain grounded in retrieved
+sources. This is a defense-in-depth prompt guard, not a guarantee that a model
+will resist every prompt injection; production deployments handling untrusted
+documents should add a dedicated prompt-injection detection layer.
+
 ### MCP tools and evaluation
 
-`search_troubleshooting` accepts a question and returns the top hybrid-search
-result as JSON. Both tools use the shared search service, which embeds the
-question and combines vector and keyword search. `evaluate_troubleshooting_search`
-evaluates a batch from 20 question/expected-answer cases. It retrieves the top
-three matches, asks Ollama to generate an answer from them, then asks Ollama to
-judge the answer. The report includes counts and percentages for expected
-results found in the top three, ranked first, and judged as passing, plus
-details for each case.
+`search_troubleshooting` accepts a question and returns the top
+semantically-reranked hybrid-search result as JSON. Both MCP tools use the
+shared search service, which embeds the question and combines vector and
+keyword search. Azure AI Search then applies Semantic Ranker to rerank up to
+50 candidates using the question and the index's `title` and `content` fields.
+The service requests 50 candidates before returning the requested result
+count. Semantic Ranker can reorder those candidates, but cannot recover an
+entry that was not retrieved among them.
+
+`evaluate_troubleshooting_search` evaluates 20 question/expected-answer cases.
+For each question, it checks whether the expected error entry appears in the
+top three semantically-reranked results and ranks first. Ollama then generates
+an answer from the retrieved context, and a second Ollama call judges whether
+the answer contains the expected essential information and stays grounded in
+that context. The report includes top-three retrieval, first-rank, and
+answer-pass counts and percentages, plus per-case details.
 
 Each case performs one search and two Ollama chat calls. The evaluation tool
 defaults to one case per call to fit typical MCP client timeouts. Its
