@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Azure.Monitor.OpenTelemetry.AspNetCore" Version="1.6.0" />
     <PackageReference Include="ModelContextProtocol" Version="2.0.0" />
     <PackageReference Include="OpenAI" Version="2.15.0" />
   </ItemGroup>

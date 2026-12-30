@@ -200,3 +200,49 @@ dotnet build WebUI
 The services and their external dependencies must be running/configured for an
 end-to-end demo; building the projects alone does not test the Azure Search,
 embedding, or Ollama integrations.
+
+## OpenTelemetry and per-question usage
+
+The WebUI and MCP server export OpenTelemetry traces, metrics, and structured
+logs to Azure Monitor/Application Insights. For local VS Code runs, store the
+connection string in each project's User Secrets so it is available with F5
+without putting it in `launchSettings.json`:
+
+```powershell
+dotnet user-secrets --project WebUI set "ApplicationInsights:ConnectionString" "<your-Application-Insights-connection-string>"
+dotnet user-secrets --project McpServer set "ApplicationInsights:ConnectionString" "<your-Application-Insights-connection-string>"
+```
+
+For deployed apps, set `APPLICATIONINSIGHTS_CONNECTION_STRING` in the hosting
+environment. Azure Monitor export uses the Application Insights connection
+string directly; it does not require `az login`, a managed identity, or an
+Azure Monitor RBAC assignment.
+
+The WebUI logs the MCP search round-trip duration and chat input/output token
+counts. The MCP server logs embedding duration and input tokens, plus the
+Azure AI Search query duration. The records share the distributed trace
+operation ID; question text is not included in telemetry. Query the
+`traces` table in Application Insights to find the per-question records:
+
+```kusto
+traces
+| where message startswith "RAG question completed."
+    or message startswith "RAG search completed."
+| project timestamp, operation_Id, message, customDimensions
+| order by timestamp desc
+```
+
+Token-cost estimates are omitted until rates are configured in User Secrets.
+Set the input/output chat rates in the WebUI project and the embedding input
+rate in the MCP server project; all rates are USD per million tokens:
+
+```powershell
+dotnet user-secrets --project WebUI set "Telemetry:Cost:ChatInputUsdPerMillionTokens" "YOUR_RATE"
+dotnet user-secrets --project WebUI set "Telemetry:Cost:ChatOutputUsdPerMillionTokens" "YOUR_RATE"
+dotnet user-secrets --project McpServer set "Telemetry:Cost:EmbeddingInputUsdPerMillionTokens" "YOUR_RATE"
+```
+
+Ollama is running locally, so its provider token cost is normally zero; set
+the chat rates to `0` if you want the reported estimated token cost to include
+only the embedding charge. These estimates cover token-based model usage, not
+Azure AI Search's service charges.
